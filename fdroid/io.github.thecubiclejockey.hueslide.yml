@@ -4,7 +4,7 @@
 # be reviewed alongside the code. Store text, icon and screenshots come from
 # fastlane/metadata/android/ in this repository.
 Categories:
-  - Games
+  - Puzzle Game
 License: GPL-3.0-or-later
 AuthorName: TheCubicleJockey
 SourceCode: https://github.com/TheCubicleJockey/hueslide
