@@ -147,12 +147,11 @@ class GameController extends ChangeNotifier {
   bool tapCell(int x, int y) {
     final k = pending;
     if (k == null || !_active) return false;
+    if (k == Booster.rocket) return _rocket(y);
     final hit = board.blockAt(x, y);
     final List<Block> targets = switch (k) {
       Booster.hammer => [if (hit != null) hit],
-      Booster.rocket => board.blocks
-          .where((b) => b.absCells.any((c) => c.$2 == y))
-          .toList(),
+      Booster.rocket => [],
       Booster.vacuum => hit == null || hit.isCrate
           ? []
           : board.blocks
@@ -171,13 +170,31 @@ class GameController extends ChangeNotifier {
         exits.add(ExitEvent(crate, null));
       }
     }
+    _spend(k);
+    return true;
+  }
+
+  bool _rocket(int y) {
+    if (!board.blocks.any((b) => b.absCells.any((c) => c.$2 == y))) {
+      return false;
+    }
+    _undo.add(board.clone());
+    if (status == GameStatus.ready) status = GameStatus.playing;
+    final (shards, vanished) = board.cutRow(y);
+    for (final b in [...shards, ...vanished]) {
+      exits.add(ExitEvent(b, null));
+    }
+    _spend(Booster.rocket);
+    return true;
+  }
+
+  void _spend(Booster k) {
     boosters[k] = boosters[k]! - 1;
     pending = null;
     moves++;
     HapticFeedback.heavyImpact();
     if (board.solved) status = GameStatus.won;
     notifyListeners();
-    return true;
   }
 
   void togglePause() {

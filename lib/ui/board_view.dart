@@ -171,8 +171,11 @@ class _BoardViewState extends State<BoardView>
           box.maxWidth / (board.w + 0.9), box.maxHeight / (board.h + 0.9));
       _cell = cell;
       final size = Size(board.w * cell, board.h * cell);
-      _origin = Offset(
-          (box.maxWidth - size.width) / 2, (box.maxHeight - size.height) / 2);
+      // Sit near the top of the space (just clear of the gate bars) rather
+      // than centered, so tall screens don't leave a gap above the board.
+      final spare = box.maxHeight - size.height;
+      _origin = Offset((box.maxWidth - size.width) / 2,
+          math.min(spare / 2, cell * 0.45 + spare * 0.12));
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapUp: (d) {

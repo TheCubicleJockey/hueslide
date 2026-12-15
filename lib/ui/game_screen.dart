@@ -56,8 +56,7 @@ class _GameScreenState extends State<GameScreen> {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.all(12),
-                    child: BoardView(
-                        key: ValueKey(_c), controller: _c),
+                    child: BoardView(key: ValueKey(_c), controller: _c),
                   ),
                 ),
                 _hint(),
@@ -110,7 +109,8 @@ class _GameScreenState extends State<GameScreen> {
         ),
         IconButton(
             onPressed: _c.togglePause,
-            icon: Icon(_c.paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+            icon: Icon(
+                _c.paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
                 color: Colors.white70)),
       ]),
     );
@@ -125,7 +125,7 @@ class _GameScreenState extends State<GameScreen> {
 
   static const _boosterHints = {
     Booster.hammer: 'Tap a block to smash it',
-    Booster.rocket: 'Tap a row to clear it',
+    Booster.rocket: 'Tap a row to blast through it',
     Booster.vacuum: 'Tap a block to remove its whole color',
   };
 
@@ -214,8 +214,8 @@ class _GameScreenState extends State<GameScreen> {
         ),
       );
 
-  static const _title = TextStyle(
-      color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800);
+  static const _title =
+      TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800);
 
   Widget _pauseCard() => _card([
         const Text('Paused', style: _title),
@@ -232,9 +232,8 @@ class _GameScreenState extends State<GameScreen> {
               3,
               (i) => Icon(Icons.star_rounded,
                   size: 48,
-                  color: i < _c.stars
-                      ? const Color(0xFFFDD835)
-                      : Colors.white24)),
+                  color:
+                      i < _c.stars ? const Color(0xFFFDD835) : Colors.white24)),
         ),
         const SizedBox(height: 8),
         Text('${_c.moves} moves · ${_fmt(_c.timeLeft)} left',

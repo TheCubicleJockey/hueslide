@@ -91,6 +91,9 @@ const int kCrate = -1;
 /// Ids of blocks released from inside another block.
 const int kInnerIdOffset = 10000;
 
+/// Ids of pieces a block breaks into when the rocket cuts it.
+const int kPieceIdBase = 20000;
+
 class Level {
   Level({
     required this.number,
@@ -275,6 +278,110 @@ class Board {
     _fill(b, kEmpty);
     blocks.remove(b);
     return const [];
+  }
+
+  /// Rocket booster: wipes out every block cell in row [y].
+  ///
+  /// A block lying wholly in the row is destroyed as by [destroy]. A block
+  /// that only crosses it loses those cells and falls apart into its
+  /// 4-connected pieces, which keep its color, axis and ice; an inner block
+  /// is cut the same way and stays inside the piece that holds it. Returns
+  /// the removed fragments (positioned, for animation) and any crates that
+  /// vanished because a destroyed block ticked their countdown down.
+  (List<Block> shards, List<Block> vanished) cutRow(int y) {
+    final shards = <Block>[];
+    final whole = <Block>[];
+    var nextId = blocks.fold(kPieceIdBase, (int m, b) => math.max(m, b.id + 1));
+    for (final b
+        in blocks.where((b) => b.absCells.any((c) => c.$2 == y)).toList()) {
+      final inn = b.inner;
+      final innAbs = inn == null
+          ? <Pt>{}
+          : {
+              for (final (cx, cy) in inn.cells)
+                (cx + b.x + inn.x, cy + b.y + inn.y)
+            };
+      final keep = b.absCells.where((c) => c.$2 != y).toSet();
+      final cut = b.absCells.where((c) => c.$2 == y).toList();
+      // What the player sees vanish: the outer cells, with inner ones on top.
+      shards.add(_piece(-1, cut, b.color, b.axis, 0));
+      final innCut = innAbs.where((c) => c.$2 == y).toList();
+      if (innCut.isNotEmpty) {
+        shards.add(_piece(-1, innCut, inn!.color, inn.axis, 0));
+      }
+
+      if (keep.isEmpty) {
+        b.inner = null;
+        whole.add(b);
+        continue;
+      }
+      _fill(b, kEmpty);
+      blocks.remove(b);
+      final innerParts = _components(innAbs.where((c) => c.$2 != y).toSet());
+      for (final part in _components(keep)) {
+        final piece = _piece(nextId++, part, b.color, b.axis, b.ice);
+        final inside = innerParts.where((ip) => ip.every(part.contains));
+        if (inside.isNotEmpty) {
+          final ip = inside.reduce((a, c) => a.length >= c.length ? a : c);
+          final ib = _piece(-1, ip.toList(), inn!.color, inn.axis, 0);
+          piece.inner = Block(
+              id: -1,
+              cells: ib.cells,
+              color: ib.color,
+              axis: ib.axis,
+              x: ib.x - piece.x,
+              y: ib.y - piece.y);
+        }
+        blocks.add(piece);
+        _fill(piece, piece.id);
+      }
+    }
+    final vanished = <Block>[];
+    for (final b in whole) {
+      if (blocks.contains(b)) vanished.addAll(destroy(b));
+    }
+    return (shards, vanished);
+  }
+
+  static Block _piece(
+      int id, Iterable<Pt> abs, int color, MoveAxis axis, int ice) {
+    final x0 = abs.map((c) => c.$1).reduce(math.min);
+    final y0 = abs.map((c) => c.$2).reduce(math.min);
+    return Block(
+        id: id,
+        cells: [for (final (cx, cy) in abs) (cx - x0, cy - y0)],
+        color: color,
+        x: x0,
+        y: y0,
+        axis: axis,
+        ice: ice);
+  }
+
+  static List<Set<Pt>> _components(Set<Pt> cells) {
+    final left = {...cells};
+    final out = <Set<Pt>>[];
+    while (left.isNotEmpty) {
+      final start = left.first;
+      final comp = <Pt>{start};
+      final todo = [start];
+      left.remove(start);
+      while (todo.isNotEmpty) {
+        final (cx, cy) = todo.removeLast();
+        for (final n in [
+          (cx + 1, cy),
+          (cx - 1, cy),
+          (cx, cy + 1),
+          (cx, cy - 1)
+        ]) {
+          if (left.remove(n)) {
+            comp.add(n);
+            todo.add(n);
+          }
+        }
+      }
+      out.add(comp);
+    }
+    return out;
   }
 
   /// The block left behind when [b] exits, positioned on the board.

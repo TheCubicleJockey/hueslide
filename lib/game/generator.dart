@@ -196,8 +196,17 @@ Level? _tryBuild(int n, LevelParams p, Rng rng, {required int relax}) {
     }
   }
 
-  final gates = _placeGates(w, h, walls,
-      [...colored, for (final b in colored) if (b.inner != null) b.inner!], p, rng);
+  final gates = _placeGates(
+      w,
+      h,
+      walls,
+      [
+        ...colored,
+        for (final b in colored)
+          if (b.inner != null) b.inner!
+      ],
+      p,
+      rng);
   if (gates == null) return null;
 
   // Prune: while the solver gets stuck, delete one of the stuck blocks.
@@ -264,8 +273,8 @@ List<(List<Pt>, int, int)> _innerPlacements(Block b, int shapeCount) {
 
 /// Every block must fit at least one gate of its color, both in width and
 /// in position, or the level is rejected outright.
-List<Gate>? _placeGates(int w, int h, Set<Pt> walls, List<Block> blocks,
-    LevelParams p, Rng rng) {
+List<Gate>? _placeGates(
+    int w, int h, Set<Pt> walls, List<Block> blocks, LevelParams p, Rng rng) {
   // A border cell that is a wall can't hold a gate: mark it used up front.
   Pt edgeCell(Side s, int i) => switch (s) {
         Side.top => (i, 0),
@@ -280,9 +289,8 @@ List<Gate>? _placeGates(int w, int h, Set<Pt> walls, List<Block> blocks,
   };
   final gates = <Gate>[];
 
-  bool fitsAny(Block b) => gates.any((g) =>
-      g.color == b.color &&
-      (g.side.horizontal ? b.w : b.h) <= g.length);
+  bool fitsAny(Block b) => gates.any(
+      (g) => g.color == b.color && (g.side.horizontal ? b.w : b.h) <= g.length);
 
   final colors = blocks.map((b) => b.color).toSet().toList()..sort();
   for (final c in colors) {

@@ -77,7 +77,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 final open = n <= unlocked;
                 final stars = Progress.stars(n);
                 return Material(
-                  color: open ? const Color(0xFF3D405B) : const Color(0xFF26283A),
+                  color:
+                      open ? const Color(0xFF3D405B) : const Color(0xFF26283A),
                   borderRadius: BorderRadius.circular(14),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
