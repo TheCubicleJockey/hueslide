@@ -1,4 +1,4 @@
-package org.hueslide.hueslide
+package io.github.thecubiclejockey.hueslide
 
 import io.flutter.embedding.android.FlutterActivity
 
