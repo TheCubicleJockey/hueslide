@@ -267,6 +267,16 @@ class Board {
     return gone;
   }
 
+  /// Booster removal: [b] is destroyed without using a gate. A colored
+  /// block counts as an exit (counters tick, inner block released); a crate
+  /// just disappears. Returns crates that vanished as a side effect.
+  List<Block> destroy(Block b) {
+    if (!b.isCrate) return remove(b);
+    _fill(b, kEmpty);
+    blocks.remove(b);
+    return const [];
+  }
+
   /// The block left behind when [b] exits, positioned on the board.
   static Block? released(Block b) {
     final i = b.inner;

@@ -60,6 +60,8 @@ class _GameScreenState extends State<GameScreen> {
                         key: ValueKey(_c), controller: _c),
                   ),
                 ),
+                _hint(),
+                _boosterBar(),
                 _bottomBar(),
               ]),
               if (_c.paused) _overlay(_pauseCard()),
@@ -74,6 +76,7 @@ class _GameScreenState extends State<GameScreen> {
 
   Widget _topBar(BuildContext context) {
     final low = _c.timeLeft < 10 && _c.status == GameStatus.playing;
+    final frozen = _c.frozenFor > 0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
       child: Row(children: [
@@ -89,10 +92,13 @@ class _GameScreenState extends State<GameScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
-              color: low ? const Color(0xFFE53935) : const Color(0xFF3D405B),
+              color: frozen
+                  ? const Color(0xFF29B6F6)
+                  : (low ? const Color(0xFFE53935) : const Color(0xFF3D405B)),
               borderRadius: BorderRadius.circular(20)),
           child: Row(children: [
-            const Icon(Icons.timer_outlined, size: 18, color: Colors.white),
+            Icon(frozen ? Icons.ac_unit_rounded : Icons.timer_outlined,
+                size: 18, color: Colors.white),
             const SizedBox(width: 6),
             Text(_fmt(_c.timeLeft),
                 style: const TextStyle(
@@ -107,6 +113,71 @@ class _GameScreenState extends State<GameScreen> {
             icon: Icon(_c.paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
                 color: Colors.white70)),
       ]),
+    );
+  }
+
+  static const _boosterIcons = {
+    Booster.freeze: Icons.ac_unit_rounded,
+    Booster.hammer: Icons.gavel_rounded,
+    Booster.rocket: Icons.rocket_launch_rounded,
+    Booster.vacuum: Icons.cleaning_services_rounded,
+  };
+
+  static const _boosterHints = {
+    Booster.hammer: 'Tap a block to smash it',
+    Booster.rocket: 'Tap a row to clear it',
+    Booster.vacuum: 'Tap a block to remove its whole color',
+  };
+
+  Widget _hint() {
+    final k = _c.pending;
+    return SizedBox(
+      height: 28,
+      child: k == null
+          ? null
+          : Text(_boosterHints[k]!,
+              style: const TextStyle(
+                  color: Color(0xFFFDD835),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700)),
+    );
+  }
+
+  Widget _boosterBar() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            for (final k in Booster.values) _boosterButton(k),
+          ],
+        ),
+      );
+
+  Widget _boosterButton(Booster k) {
+    final left = _c.boosters[k] ?? 0;
+    final armed = _c.pending == k;
+    final active = left > 0 &&
+        (_c.status == GameStatus.ready || _c.status == GameStatus.playing);
+    return Badge(
+      label: Text('$left'),
+      backgroundColor: left > 0 ? const Color(0xFF43A047) : Colors.white24,
+      offset: const Offset(-4, 4),
+      child: Material(
+        color: armed ? const Color(0xFFFDD835) : const Color(0xFF3D405B),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: active ? () => _c.pickBooster(k) : null,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Icon(_boosterIcons[k],
+                size: 30,
+                color: armed
+                    ? const Color(0xFF1B1C2A)
+                    : (active ? Colors.white : Colors.white24)),
+          ),
+        ),
+      ),
     );
   }
 

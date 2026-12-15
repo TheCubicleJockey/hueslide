@@ -5,6 +5,11 @@ import 'model.dart';
 
 enum GameStatus { ready, playing, won, lost }
 
+/// Free helpers, one use of each per level. No currency, no ads.
+enum Booster { freeze, hammer, rocket, vacuum }
+
+const double kFreezeSeconds = 10;
+
 /// A block leaving the board: through [gate], or a crate crumbling in place
 /// when [gate] is null.
 class ExitEvent {
@@ -25,6 +30,15 @@ class GameController extends ChangeNotifier {
   bool paused = false;
   int moves = 0;
 
+  /// Uses left per booster this level.
+  final Map<Booster, int> boosters = {};
+
+  /// A booster waiting for the player to tap its target.
+  Booster? pending;
+
+  /// Seconds of timer freeze left.
+  double frozenFor = 0;
+
   /// Blocks that just left, for the view to animate. The view drains it.
   final List<ExitEvent> exits = [];
 
@@ -40,6 +54,11 @@ class GameController extends ChangeNotifier {
     status = GameStatus.ready;
     paused = false;
     moves = 0;
+    boosters
+      ..clear()
+      ..addAll({for (final k in Booster.values) k: 1});
+    pending = null;
+    frozenFor = 0;
     _undo.clear();
     exits.clear();
     notifyListeners();
@@ -109,6 +128,58 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Freeze applies at once; the others arm and wait for [tapCell].
+  /// Tapping an armed booster again disarms it.
+  void pickBooster(Booster k) {
+    if (!_active || (boosters[k] ?? 0) == 0) return;
+    if (k == Booster.freeze) {
+      boosters[k] = boosters[k]! - 1;
+      frozenFor = kFreezeSeconds;
+      if (status == GameStatus.ready) status = GameStatus.playing;
+      HapticFeedback.mediumImpact();
+    } else {
+      pending = pending == k ? null : k;
+    }
+    notifyListeners();
+  }
+
+  /// Applies the armed booster at cell (x, y). Returns whether it fired.
+  bool tapCell(int x, int y) {
+    final k = pending;
+    if (k == null || !_active) return false;
+    final hit = board.blockAt(x, y);
+    final List<Block> targets = switch (k) {
+      Booster.hammer => [if (hit != null) hit],
+      Booster.rocket => board.blocks
+          .where((b) => b.absCells.any((c) => c.$2 == y))
+          .toList(),
+      Booster.vacuum => hit == null || hit.isCrate
+          ? []
+          : board.blocks
+              .where((b) => !b.isCrate && b.color == hit.color)
+              .toList(),
+      Booster.freeze => [],
+    };
+    if (targets.isEmpty) return false;
+
+    _undo.add(board.clone()); // undo can restore the blocks, not the booster
+    if (status == GameStatus.ready) status = GameStatus.playing;
+    for (final t in targets) {
+      if (!board.blocks.contains(t)) continue; // a crate already vanished
+      exits.add(ExitEvent(t, null));
+      for (final crate in board.destroy(t)) {
+        exits.add(ExitEvent(crate, null));
+      }
+    }
+    boosters[k] = boosters[k]! - 1;
+    pending = null;
+    moves++;
+    HapticFeedback.heavyImpact();
+    if (board.solved) status = GameStatus.won;
+    notifyListeners();
+    return true;
+  }
+
   void togglePause() {
     if (status != GameStatus.playing && status != GameStatus.ready) return;
     paused = !paused;
@@ -118,6 +189,11 @@ class GameController extends ChangeNotifier {
   /// Called every frame. The clock only runs once the first block is touched.
   void tick(double dt) {
     if (status != GameStatus.playing || paused) return;
+    if (frozenFor > 0) {
+      frozenFor = (frozenFor - dt).clamp(0, kFreezeSeconds);
+      notifyListeners();
+      return;
+    }
     timeLeft -= dt;
     if (timeLeft <= 0) {
       timeLeft = 0;

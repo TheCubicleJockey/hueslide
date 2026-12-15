@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:hueslide/game/controller.dart';
 import 'package:hueslide/game/generator.dart';
 import 'package:hueslide/ui/board_view.dart';
+import 'package:hueslide/ui/game_screen.dart';
 
 void main() {
   for (final n in [1, 12, 40, 150]) {
@@ -25,4 +26,14 @@ void main() {
           find.byType(BoardView), matchesGoldenFile('goldens/level_$n.png'));
     });
   }
+
+  testWidgets('game screen with boosters', (tester) async {
+    tester.view.physicalSize = const Size(1220, 2712);
+    tester.view.devicePixelRatio = 2.8125;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: GameScreen(levelNumber: 40)));
+    await tester.pump(const Duration(milliseconds: 100));
+    await expectLater(
+        find.byType(GameScreen), matchesGoldenFile('goldens/game_40.png'));
+  });
 }

@@ -179,6 +179,10 @@ class _BoardViewState extends State<BoardView>
           (box.maxHeight - size.height) / 2);
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
+        onTapUp: (d) {
+          final (x, y) = _cellAt(d.localPosition);
+          c.tapCell(x, y);
+        },
         onPanStart: _panStart,
         onPanUpdate: _panUpdate,
         onPanEnd: (_) => _panEnd(),
