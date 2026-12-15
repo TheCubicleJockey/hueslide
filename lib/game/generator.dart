@@ -84,15 +84,39 @@ class LevelParams {
   late final double density, axisChance, gateLockChance, layerChance;
 }
 
+/// How many tries the last [generateLevel] call needed (1001 = fallback).
+int lastAttempts = 0;
+
 Level generateLevel(int n) {
   final p = LevelParams.forLevel(n);
-  for (var attempt = 0; attempt < 600; attempt++) {
+  // Pruning for solvability can leave a board nearly empty, so build a batch
+  // of valid boards and keep the one with the most block cells (ties go to
+  // more blocks, then more depth). Every step is seeded, so the pick is the
+  // same on every device.
+  Level? best;
+  var bestScore = -1, found = 0;
+  for (var attempt = 0; attempt < 1000 && found < kCandidates; attempt++) {
     final rng = Rng(n * 7919 + attempt * 104729 + 17);
     final lvl = _tryBuild(n, p, rng, relax: attempt ~/ 150);
-    if (lvl != null) return lvl;
+    if (lvl == null) continue;
+    found++;
+    lastAttempts = attempt + 1;
+    final cells = lvl.blocks
+        .where((b) => !b.isCrate)
+        .fold(0, (int s, b) => s + b.cells.length);
+    final score = cells * 100 + lvl.blocks.length * 10 + lvl.depth;
+    if (score > bestScore) {
+      bestScore = score;
+      best = lvl;
+    }
   }
+  if (best != null) return best;
+  lastAttempts = 1001;
   return _fallback(n);
 }
+
+/// Valid boards built per level before the fullest is chosen.
+const int kCandidates = 12;
 
 Level? _tryBuild(int n, LevelParams p, Rng rng, {required int relax}) {
   final w = p.w, h = p.h;
@@ -127,9 +151,11 @@ Level? _tryBuild(int n, LevelParams p, Rng rng, {required int relax}) {
   final blocks = <Block>[];
 
   // Crates: big colorless obstacles. Their countdown is set below, once we
-  // know how many colored blocks there are.
+  // know how many colored blocks there are. Small boards only get 2x2
+  // crates, or they crowd out the colored blocks.
+  final big = w >= 6 ? 2 : 1;
   for (var i = 0, tries = 0; i < p.crates && tries < 40; tries++) {
-    final cw = 2 + rng.nextInt(2), ch = 2 + rng.nextInt(2);
+    final cw = 2 + rng.nextInt(big), ch = 2 + rng.nextInt(big);
     final x = rng.nextInt(w - cw + 1), y = rng.nextInt(h - ch + 1);
     final cells = [
       for (var dy = 0; dy < ch; dy++)
@@ -235,7 +261,7 @@ Level? _tryBuild(int n, LevelParams p, Rng rng, {required int relax}) {
   }
   final nColored = blocks.where((b) => !b.isCrate).length +
       blocks.where((b) => b.inner != null).length;
-  if (nColored < 3 || depth < p.minDepth - relax) return null;
+  if (nColored < 4 || depth < math.max(1, p.minDepth - relax)) return null;
   final live = {
     for (final b in blocks) ...[b.color, if (b.inner != null) b.inner!.color]
   };

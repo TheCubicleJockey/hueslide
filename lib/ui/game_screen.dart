@@ -239,13 +239,23 @@ class _GameScreenState extends State<GameScreen> {
         Text('${_c.moves} moves · ${_fmt(_c.timeLeft)} left',
             style: const TextStyle(color: Colors.white70)),
         const SizedBox(height: 20),
+        FilledButton(
+            onPressed: () => _goto(_n + 1), child: const Text('Next level')),
+        const SizedBox(height: 8),
         Row(mainAxisSize: MainAxisSize.min, children: [
-          TextButton(onPressed: _c.reset, child: const Text('Replay')),
-          const SizedBox(width: 12),
-          FilledButton(
-              onPressed: () => _goto(_n + 1), child: const Text('Next level')),
+          _levelsButton(),
+          const SizedBox(width: 8),
+          TextButton.icon(
+              onPressed: _c.reset,
+              icon: const Icon(Icons.replay_rounded),
+              label: const Text('Replay')),
         ]),
       ]);
+
+  Widget _levelsButton() => TextButton.icon(
+      onPressed: () => Navigator.pop(context),
+      icon: const Icon(Icons.grid_view_rounded),
+      label: const Text('Levels'));
 
   Widget _lostCard() => _card([
         const Text("Time's up", style: _title),
@@ -254,5 +264,7 @@ class _GameScreenState extends State<GameScreen> {
             style: const TextStyle(color: Colors.white70)),
         const SizedBox(height: 20),
         FilledButton(onPressed: _c.reset, child: const Text('Try again')),
+        const SizedBox(height: 8),
+        _levelsButton(),
       ]);
 }
