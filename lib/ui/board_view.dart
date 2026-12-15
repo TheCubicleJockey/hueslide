@@ -82,9 +82,8 @@ class _BoardViewState extends State<BoardView>
   }
 
   void _onTick(Duration now) {
-    final dt = _last == Duration.zero
-        ? 0.0
-        : (now - _last).inMicroseconds / 1e6;
+    final dt =
+        _last == Duration.zero ? 0.0 : (now - _last).inMicroseconds / 1e6;
     _last = now;
 
     for (final e in c.exits) {
@@ -128,11 +127,8 @@ class _BoardViewState extends State<BoardView>
         final vel = dir == Offset.zero
             ? spread * 7
             : dir * (4 + _fx.nextDouble() * 5) + spread * 4;
-        _particles.add(_Particle(
-            Offset(cx + 0.5, cy + 0.5) + spread * 0.6,
-            vel,
-            color,
-            0.12 + _fx.nextDouble() * 0.12));
+        _particles.add(_Particle(Offset(cx + 0.5, cy + 0.5) + spread * 0.6, vel,
+            color, 0.12 + _fx.nextDouble() * 0.12));
       }
     }
   }
@@ -171,12 +167,12 @@ class _BoardViewState extends State<BoardView>
     final board = c.board;
     return LayoutBuilder(builder: (context, box) {
       // Leave room around the grid for the gate bars.
-      final cell = math.min(box.maxWidth / (board.w + 0.9),
-          box.maxHeight / (board.h + 0.9));
+      final cell = math.min(
+          box.maxWidth / (board.w + 0.9), box.maxHeight / (board.h + 0.9));
       _cell = cell;
       final size = Size(board.w * cell, board.h * cell);
-      _origin = Offset((box.maxWidth - size.width) / 2,
-          (box.maxHeight - size.height) / 2);
+      _origin = Offset(
+          (box.maxWidth - size.width) / 2, (box.maxHeight - size.height) / 2);
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapUp: (d) {
@@ -239,8 +235,8 @@ class _BoardPainter extends CustomPainter {
     final dot = Paint()..color = const Color(0xFF2F3247);
     for (var y = 0; y < board.h; y++) {
       for (var x = 0; x < board.w; x++) {
-        final r = Rect.fromLTWH(origin.dx + x * cell, origin.dy + y * cell,
-                cell, cell)
+        final r = Rect.fromLTWH(
+                origin.dx + x * cell, origin.dy + y * cell, cell, cell)
             .deflate(cell * 0.06);
         canvas.drawRRect(
             RRect.fromRectAndRadius(r, Radius.circular(cell * 0.12)), dot);
@@ -283,8 +279,9 @@ class _BoardPainter extends CustomPainter {
       if (g.lock > 0) {
         // Iced over, with the number of exits still needed to open it.
         canvas.drawRRect(rr, Paint()..color = const Color(0x80E3F2FD));
-        _label(canvas, '${g.lock}', r.center, cell * 0.34,
-            const Color(0xFF1565C0), pill: true);
+        _label(
+            canvas, '${g.lock}', r.center, cell * 0.34, const Color(0xFF1565C0),
+            pill: true);
       }
     }
 
@@ -307,8 +304,8 @@ class _BoardPainter extends CustomPainter {
       for (final e in exiting) {
         final end = Offset(e.block.x * 1.0, e.block.y * 1.0);
         if (e.dir == Offset.zero) {
-          final c = origin +
-              (end + Offset(e.block.w / 2, e.block.h / 2)) * cell;
+          final c =
+              origin + (end + Offset(e.block.w / 2, e.block.h / 2)) * cell;
           canvas.save();
           canvas.translate(c.dx, c.dy);
           canvas.scale(1 - e.t);
@@ -328,14 +325,16 @@ class _BoardPainter extends CustomPainter {
       final c = origin + p.pos * cell;
       final sz = p.size * cell * (0.5 + 0.5 * p.life);
       canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: sz, height: sz),
+          RRect.fromRectAndRadius(
+              Rect.fromCenter(center: c, width: sz, height: sz),
               Radius.circular(sz * 0.3)),
           Paint()..color = p.color.withValues(alpha: p.life.clamp(0, 1)));
     }
   }
 
-  void _label(Canvas canvas, String text, Offset center, double size,
-      Color color, {bool pill = false}) {
+  void _label(
+      Canvas canvas, String text, Offset center, double size, Color color,
+      {bool pill = false}) {
     final tp = TextPainter(
       text: TextSpan(
           text: text,
@@ -348,15 +347,16 @@ class _BoardPainter extends CustomPainter {
           center: center,
           width: math.max(tp.width + size * 0.6, tp.height),
           height: tp.height);
-      canvas.drawRRect(RRect.fromRectAndRadius(r, Radius.circular(r.height / 2)),
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(r, Radius.circular(r.height / 2)),
           Paint()..color = Colors.white);
     }
     tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
   }
 
   void _drawCrate(Canvas canvas, Block b, Offset pos) {
-    final r = Rect.fromLTWH(origin.dx + pos.dx * cell, origin.dy + pos.dy * cell,
-            b.w * cell, b.h * cell)
+    final r = Rect.fromLTWH(origin.dx + pos.dx * cell,
+            origin.dy + pos.dy * cell, b.w * cell, b.h * cell)
         .deflate(cell * 0.07);
     final rr = RRect.fromRectAndRadius(r, Radius.circular(cell * 0.2));
     canvas.drawRRect(rr.shift(Offset(0, cell * 0.08)),
@@ -373,7 +373,9 @@ class _BoardPainter extends CustomPainter {
           Offset(r.left + d + r.height, r.top), hatch);
     }
     canvas.restore();
-    _label(canvas, '${b.ice}', r.center, cell * 0.6, Colors.white);
+    if (b.ice > 0) {
+      _label(canvas, '${b.ice}', r.center, cell * 0.6, Colors.white);
+    }
   }
 
   void _drawBlock(Canvas canvas, Block b, Offset pos,
@@ -401,7 +403,8 @@ class _BoardPainter extends CustomPainter {
 
     final base = kPalette[b.color];
     final hsl = HSLColor.fromColor(base);
-    final dark = hsl.withLightness((hsl.lightness - 0.18).clamp(0, 1)).toColor();
+    final dark =
+        hsl.withLightness((hsl.lightness - 0.18).clamp(0, 1)).toColor();
     final light =
         hsl.withLightness((hsl.lightness + 0.12).clamp(0, 1)).toColor();
     final bounds = path.getBounds();
@@ -446,8 +449,8 @@ class _BoardPainter extends CustomPainter {
     };
     final open = b.cells.where((c) => !covered.contains(c)).toList();
     final pool = open.isEmpty ? b.cells : open;
-    final avg = pool.fold(Offset.zero,
-            (Offset s, c) => s + Offset(c.$1 + 0.5, c.$2 + 0.5)) /
+    final avg = pool.fold(
+            Offset.zero, (Offset s, c) => s + Offset(c.$1 + 0.5, c.$2 + 0.5)) /
         pool.length.toDouble();
     final anchor = pool.reduce((p, q) {
       final dp = (Offset(p.$1 + 0.5, p.$2 + 0.5) - avg).distanceSquared;
@@ -461,8 +464,7 @@ class _BoardPainter extends CustomPainter {
       _drawArrow(canvas, center, b.axis == MoveAxis.horizontal);
     }
     if (b.ice > 0) {
-      canvas.drawPath(
-          top, Paint()..color = const Color(0x88E3F2FD));
+      canvas.drawPath(top, Paint()..color = const Color(0x88E3F2FD));
       final tp = TextPainter(
         text: TextSpan(
             text: '${b.ice}',
@@ -477,8 +479,8 @@ class _BoardPainter extends CustomPainter {
 
     // A block riding inside this one, drawn last so ice doesn't wash it out.
     if (inn != null) {
-      _drawBlock(canvas, inn,
-          pos + Offset(inn.x.toDouble(), inn.y - lift / cell),
+      _drawBlock(
+          canvas, inn, pos + Offset(inn.x.toDouble(), inn.y - lift / cell),
           inset: true);
     }
   }
