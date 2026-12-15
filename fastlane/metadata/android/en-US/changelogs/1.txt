@@ -1,0 +1,5 @@
+First release.
+* Hundreds of generated, solvability-checked levels
+* Frozen blocks, locked gates, crates, layered blocks and one-axis blocks
+* Free boosters: freeze, hammer, rocket and vacuum
+* Undo, restart and star ratings

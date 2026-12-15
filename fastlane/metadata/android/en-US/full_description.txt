@@ -1,0 +1,17 @@
+<p>Hue Slide is a sliding block puzzle. Every block has a color, and every color has a gate on the edge of the board. Drag blocks around the grid and slide each one out through a gate of its own color, wide enough to fit it, before the timer runs out.</p>
+
+<p><b>Free in every sense:</b> no ads, no in-app purchases, no lives or energy, no accounts, no trackers and no internet permission. Your progress stays on your device.</p>
+
+<p>Features:</p>
+<ul>
+<li>Hundreds of levels, generated from a fixed seed so every player gets the same puzzle, and each one checked to be solvable</li>
+<li>Difficulty that grows steadily: bigger boards, more colors, odd-shaped boards and walls</li>
+<li>Frozen blocks and locked gates that open after a number of other blocks leave</li>
+<li>Crates that block the way until their countdown reaches zero</li>
+<li>Layered blocks that leave a block of another color behind when they exit</li>
+<li>Blocks that only slide horizontally or vertically</li>
+<li>Free helpers on every level: freeze the timer, smash a block, blast through a row, or vacuum up one color</li>
+<li>Undo, restart and up to three stars per level</li>
+</ul>
+
+<p>Hue Slide is free software under the GPL-3.0-or-later license.</p>

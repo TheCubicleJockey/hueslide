@@ -30,6 +30,21 @@ adb install build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 3. Run a greedy solver: in each round, remove every block that can reach its gate while the others stay put. Removing a block never makes the board harder, so if the board empties, the level is solvable.
 4. If the solver gets stuck, delete one of the stuck blocks and run it again.
 5. The number of solver rounds is the level's "depth", a rough difficulty measure. Levels below the target depth are rejected.
+6. Build 12 such levels from different seeds and keep the one with the most block cells, so pruning doesn't leave a near-empty board.
+
+Changing the generator changes every level, which would reshuffle players' saved progress, so after a release treat it as frozen.
+
+## Releasing
+
+Store text, icon and screenshots for F-Droid live in `fastlane/metadata/android/en-US/`. The draft F-Droid build recipe is `fdroid/io.github.thecubiclejockey.hueslide.yml`; it is submitted to [fdroiddata](https://gitlab.com/fdroid/fdroiddata) once.
+
+For each release:
+
+1. Bump `version:` in `pubspec.yaml` (`name+code`, e.g. `0.2.0+2`).
+2. Add `fastlane/metadata/android/en-US/changelogs/<code>.txt`.
+3. Commit, tag `v<name>` (e.g. `v0.2.0`) and push the tag. F-Droid picks up new tags by itself.
+
+The launcher icon is drawn by `tool/make_icon.py` (needs Pillow).
 
 ## License
 

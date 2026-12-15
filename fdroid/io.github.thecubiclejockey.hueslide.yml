@@ -1,0 +1,44 @@
+# Draft build recipe for F-Droid. It belongs in the fdroiddata repository
+# (https://gitlab.com/fdroid/fdroiddata) as
+# metadata/io.github.thecubiclejockey.hueslide.yml; it is kept here so it can
+# be reviewed alongside the code. Store text, icon and screenshots come from
+# fastlane/metadata/android/ in this repository.
+Categories:
+  - Games
+License: GPL-3.0-or-later
+AuthorName: TheCubicleJockey
+SourceCode: https://github.com/TheCubicleJockey/hueslide
+IssueTracker: https://github.com/TheCubicleJockey/hueslide/issues
+Changelog: https://github.com/TheCubicleJockey/hueslide/releases
+
+AutoName: Hue Slide
+
+RepoType: git
+Repo: https://github.com/TheCubicleJockey/hueslide.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: v0.1.0
+    output: build/app/outputs/flutter-apk/app-release.apk
+    srclibs:
+      - flutter@3.50.3
+    prebuild:
+      # Local release builds are signed with the debug key so they install
+      # during development; F-Droid signs the APK itself.
+      - sed -i -e '/signingConfig = /d' android/app/build.gradle.kts
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get
+    scandelete:
+      - .pub-cache
+    build:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release
+    ndk: r28c
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1
