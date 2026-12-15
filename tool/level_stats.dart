@@ -9,7 +9,7 @@ void main() {
     final locked = l.gates.where((g) => g.lock > 0).length;
     print('L$n ${l.w}x${l.h} blocks=${l.blocks.length - crates.length} '
         'crates=${crates.map((c) => c.ice).toList()} gates=${l.gates.length} '
-        'locked=$locked walls=${l.walls.length} depth=${l.depth} '
+        'locked=$locked layered=${l.blocks.where((b) => b.inner != null).length} walls=${l.walls.length} depth=${l.depth} '
         'time=${l.timeLimit}');
   }
 }

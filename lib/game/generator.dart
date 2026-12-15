@@ -76,11 +76,12 @@ class LevelParams {
     crates = t >= 7 ? (t >= 20 ? 2 : 1) : 0;
     gateLockChance = t >= 5 ? math.min(0.15 + t * 0.005, 0.35) : 0.0;
     maxGateLock = math.min(2 + t ~/ 8, 9);
+    layerChance = t >= 9 ? math.min(0.12 + t * 0.003, 0.3) : 0.0;
   }
 
   late final int w, h, colors, shapeCount, iceBlocks, maxIce, walls;
   late final int minDepth, gateSlack, corners, crates, maxGateLock;
-  late final double density, axisChance, gateLockChance;
+  late final double density, axisChance, gateLockChance, layerChance;
 }
 
 Level generateLevel(int n) {
@@ -179,7 +180,24 @@ Level? _tryBuild(int n, LevelParams p, Rng rng, {required int relax}) {
     c.ice = 1 + rng.nextInt(math.max(1, colored.length ~/ 2));
   }
 
-  final gates = _placeGates(w, h, walls, colored, p, rng);
+  // Layered blocks: tuck a smaller block of another color inside.
+  if (p.colors >= 2) {
+    for (final b in colored) {
+      if (b.cells.length < 3 || !rng.chance(p.layerChance)) continue;
+      final fit = _innerPlacements(b, p.shapeCount);
+      if (fit.isEmpty) continue;
+      final (shape, ox, oy) = rng.pick(fit);
+      b.inner = Block(
+          id: -1,
+          cells: shape,
+          color: (b.color + 1 + rng.nextInt(p.colors - 1)) % p.colors,
+          x: ox,
+          y: oy);
+    }
+  }
+
+  final gates = _placeGates(w, h, walls,
+      [...colored, for (final b in colored) if (b.inner != null) b.inner!], p, rng);
   if (gates == null) return null;
 
   // Prune: while the solver gets stuck, delete one of the stuck blocks.
@@ -200,11 +218,18 @@ Level? _tryBuild(int n, LevelParams p, Rng rng, {required int relax}) {
       break;
     }
     final victim = rng.pick(stuck);
-    blocks.removeWhere((b) => b.id == victim);
+    if (victim >= kInnerIdOffset) {
+      blocks.firstWhere((b) => b.id == victim - kInnerIdOffset).inner = null;
+    } else {
+      blocks.removeWhere((b) => b.id == victim);
+    }
   }
-  final nColored = blocks.where((b) => !b.isCrate).length;
+  final nColored = blocks.where((b) => !b.isCrate).length +
+      blocks.where((b) => b.inner != null).length;
   if (nColored < 3 || depth < p.minDepth - relax) return null;
-  final live = blocks.map((b) => b.color).toSet();
+  final live = {
+    for (final b in blocks) ...[b.color, if (b.inner != null) b.inner!.color]
+  };
   gates.removeWhere((g) => !live.contains(g.color));
 
   // A crate that would outlast every colored block is just a wall; drop it.
@@ -221,6 +246,20 @@ Level? _tryBuild(int n, LevelParams p, Rng rng, {required int relax}) {
       gates: gates,
       timeLimit: (secs / 5).ceil() * 5,
       depth: depth);
+}
+
+/// Every (shape, dx, dy) from the first [shapeCount] shapes that fits
+/// strictly inside [b]'s cells.
+List<(List<Pt>, int, int)> _innerPlacements(Block b, int shapeCount) {
+  final own = b.cells.toSet();
+  return [
+    for (final shape in kShapes.take(shapeCount))
+      if (shape.length < b.cells.length)
+        for (var oy = 0; oy < b.h; oy++)
+          for (var ox = 0; ox < b.w; ox++)
+            if (shape.every((c) => own.contains((c.$1 + ox, c.$2 + oy))))
+              (shape, ox, oy)
+  ];
 }
 
 /// Every block must fit at least one gate of its color, both in width and

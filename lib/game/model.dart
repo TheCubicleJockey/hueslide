@@ -31,6 +31,7 @@ class Block {
     required this.y,
     this.axis = MoveAxis.both,
     this.ice = 0,
+    this.inner,
   })  : w = cells.map((c) => c.$1).reduce(math.max) + 1,
         h = cells.map((c) => c.$2).reduce(math.max) + 1;
 
@@ -51,10 +52,24 @@ class Block {
 
   bool get isCrate => color == kCrate;
 
+  /// A smaller block of another color riding inside this one. Its x/y are
+  /// offsets from this block's origin. When this block leaves, the inner one
+  /// is left behind in place as an ordinary block (id [innerId]).
+  Block? inner;
+
+  int get innerId => id + kInnerIdOffset;
+
   Iterable<Pt> get absCells => cells.map((c) => (c.$1 + x, c.$2 + y));
 
   Block copy() => Block(
-      id: id, cells: cells, color: color, x: x, y: y, axis: axis, ice: ice);
+      id: id,
+      cells: cells,
+      color: color,
+      x: x,
+      y: y,
+      axis: axis,
+      ice: ice,
+      inner: inner?.copy());
 }
 
 /// A colored opening in the border. Spans [start, start + length) along its
@@ -72,6 +87,9 @@ class Gate {
 
 /// Color value for crates: immovable, colorless, vanish when their count hits 0.
 const int kCrate = -1;
+
+/// Ids of blocks released from inside another block.
+const int kInnerIdOffset = 10000;
 
 class Level {
   Level({
@@ -226,10 +244,15 @@ class Board {
 
   /// Takes [b] off the board and ticks every counter down by one: ice on
   /// blocks, crate countdowns and gate locks. Returns the crates that
-  /// vanished as a result.
+  /// vanished as a result. If [b] carried an inner block, it is left behind.
   List<Block> remove(Block b) {
     _fill(b, kEmpty);
     blocks.remove(b);
+    final freed = released(b);
+    if (freed != null) {
+      blocks.add(freed);
+      _fill(freed, freed.id);
+    }
     for (final o in blocks) {
       if (o.ice > 0) o.ice--;
     }
@@ -242,6 +265,19 @@ class Board {
       blocks.remove(c);
     }
     return gone;
+  }
+
+  /// The block left behind when [b] exits, positioned on the board.
+  static Block? released(Block b) {
+    final i = b.inner;
+    if (i == null) return null;
+    return Block(
+        id: b.innerId,
+        cells: i.cells,
+        color: i.color,
+        x: b.x + i.x,
+        y: b.y + i.y,
+        axis: i.axis);
   }
 
   /// Colored blocks still on the board (crates don't count).

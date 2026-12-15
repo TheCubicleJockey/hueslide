@@ -91,7 +91,7 @@ class _BoardViewState extends State<BoardView>
       final b = e.block;
       final (dx, dy) = e.gate?.side.dir ?? (0, 0);
       final dir = Offset(dx.toDouble(), dy.toDouble());
-      _exiting.add(_Exiting(b.copy(),
+      _exiting.add(_Exiting(b.copy()..inner = null,
           _vis[b.id] ?? Offset(b.x.toDouble(), b.y.toDouble()), dir));
       _vis.remove(b.id);
       _burst(b, dir);
@@ -372,10 +372,11 @@ class _BoardPainter extends CustomPainter {
     _label(canvas, '${b.ice}', r.center, cell * 0.6, Colors.white);
   }
 
-  void _drawBlock(Canvas canvas, Block b, Offset pos, {bool lifted = false}) {
+  void _drawBlock(Canvas canvas, Block b, Offset pos,
+      {bool lifted = false, bool inset = false}) {
     if (b.isCrate) return _drawCrate(canvas, b, pos);
     final cells = b.cells.toSet();
-    final m = cell * 0.07;
+    final m = cell * (inset ? 0.2 : 0.07);
     final path = Path();
     for (final (cx, cy) in b.cells) {
       final l = cells.contains((cx - 1, cy)),
@@ -402,22 +403,49 @@ class _BoardPainter extends CustomPainter {
     final bounds = path.getBounds();
 
     final lift = lifted ? cell * 0.06 : 0.0;
-    canvas.drawPath(path.shift(Offset(0, cell * 0.08)), Paint()..color = dark);
+    canvas.drawPath(path.shift(Offset(0, cell * (inset ? 0.05 : 0.08))),
+        Paint()..color = dark);
     final top = path.shift(Offset(0, -lift));
-    canvas.drawPath(
-        top,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [light, base],
-          ).createShader(bounds));
+    if (inset) {
+      // Inner pieces: flat color with a dark rim so the hue reads clearly
+      // against the outer block.
+      canvas.drawPath(top, Paint()..color = base);
+      // Union the per-cell shapes so the rim traces only the outside edge.
+      var outline = Path();
+      for (final m in top.computeMetrics()) {
+        outline = Path.combine(
+            PathOperation.union, outline, m.extractPath(0, m.length)..close());
+      }
+      canvas.drawPath(
+          outline,
+          Paint()
+            ..color = dark
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = cell * 0.05);
+    } else {
+      canvas.drawPath(
+          top,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [light, base],
+            ).createShader(bounds));
+    }
 
-    // Badge on the cell closest to the block's centre.
-    final avg = b.cells.fold(Offset.zero,
+    // Badge on the cell closest to the block's centre, avoiding cells
+    // covered by an inner block where possible.
+    final inn = b.inner;
+    final covered = {
+      if (inn != null)
+        for (final (cx, cy) in inn.cells) (cx + inn.x, cy + inn.y)
+    };
+    final open = b.cells.where((c) => !covered.contains(c)).toList();
+    final pool = open.isEmpty ? b.cells : open;
+    final avg = pool.fold(Offset.zero,
             (Offset s, c) => s + Offset(c.$1 + 0.5, c.$2 + 0.5)) /
-        b.cells.length.toDouble();
-    final anchor = b.cells.reduce((p, q) {
+        pool.length.toDouble();
+    final anchor = pool.reduce((p, q) {
       final dp = (Offset(p.$1 + 0.5, p.$2 + 0.5) - avg).distanceSquared;
       final dq = (Offset(q.$1 + 0.5, q.$2 + 0.5) - avg).distanceSquared;
       return dp <= dq ? p : q;
@@ -441,6 +469,13 @@ class _BoardPainter extends CustomPainter {
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
+    }
+
+    // A block riding inside this one, drawn last so ice doesn't wash it out.
+    if (inn != null) {
+      _drawBlock(canvas, inn,
+          pos + Offset(inn.x.toDouble(), inn.y - lift / cell),
+          inset: true);
     }
   }
 
