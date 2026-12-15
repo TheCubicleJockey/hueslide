@@ -41,8 +41,9 @@ Store text, icon and screenshots for F-Droid live in `fastlane/metadata/android/
 For each release:
 
 1. Bump `version:` in `pubspec.yaml` (`name+code`, e.g. `0.2.0+2`).
-2. Add `fastlane/metadata/android/en-US/changelogs/<code>.txt`.
+2. Add the changelog as `fastlane/metadata/android/en-US/changelogs/<n>.txt` for each APK's version code: `<code>` + 1000 (armeabi-v7a), + 2000 (arm64-v8a) and + 4000 (x86_64).
 3. Commit, tag `v<name>` (e.g. `v0.2.0`) and push the tag. F-Droid picks up new tags by itself.
+4. Straight after tagging, run `tool/release_build.sh v<name>` and attach the three `hueslide-*.apk` files to the GitHub release. F-Droid rebuilds them and only publishes if its build matches byte for byte, so don't attach APKs built any other way.
 
 The launcher icon is drawn by `tool/make_icon.py` (needs Pillow).
 

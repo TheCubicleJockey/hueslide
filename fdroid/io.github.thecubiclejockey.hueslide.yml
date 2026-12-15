@@ -1,8 +1,8 @@
-# Draft build recipe for F-Droid. It belongs in the fdroiddata repository
+# Build recipe for F-Droid. It belongs in the fdroiddata repository
 # (https://gitlab.com/fdroid/fdroiddata) as
-# metadata/io.github.thecubiclejockey.hueslide.yml; it is kept here so it can
-# be reviewed alongside the code. Store text, icon and screenshots come from
-# fastlane/metadata/android/ in this repository.
+# metadata/io.github.thecubiclejockey.hueslide.yml, without these comments.
+# Store text, icon and screenshots come from fastlane/metadata/android/.
+# The reference APKs on GitHub are made by tool/release_build.sh.
 Categories:
   - Puzzle Game
 License: GPL-3.0-or-later
@@ -18,27 +18,70 @@ Repo: https://github.com/TheCubicleJockey/hueslide.git
 
 Builds:
   - versionName: 0.1.0
-    versionCode: 1
-    commit: v0.1.0
-    output: build/app/outputs/flutter-apk/app-release.apk
+    versionCode: 1001
+    commit: 8e234af1a5fe5504ad4470eba2310c1d0c0bded2
+    output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+    binary: https://github.com/TheCubicleJockey/hueslide/releases/download/v%v/hueslide-v%v-armeabi-v7a.apk
     srclibs:
       - flutter@3.50.3
     prebuild:
-      # Local release builds are signed with the debug key so they install
-      # during development; F-Droid signs the APK itself.
       - sed -i -e '/signingConfig = /d' android/app/build.gradle.kts
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter config --no-analytics
-      - $$flutter$$/bin/flutter pub get
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
     scandelete:
       - .pub-cache
     build:
       - export PUB_CACHE=$(pwd)/.pub-cache
-      - $$flutter$$/bin/flutter build apk --release
+      - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform="android-arm"
     ndk: r28c
+
+  - versionName: 0.1.0
+    versionCode: 2001
+    commit: 8e234af1a5fe5504ad4470eba2310c1d0c0bded2
+    output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+    binary: https://github.com/TheCubicleJockey/hueslide/releases/download/v%v/hueslide-v%v-arm64-v8a.apk
+    srclibs:
+      - flutter@3.50.3
+    prebuild:
+      - sed -i -e '/signingConfig = /d' android/app/build.gradle.kts
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+    scandelete:
+      - .pub-cache
+    build:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform="android-arm64"
+    ndk: r28c
+
+  - versionName: 0.1.0
+    versionCode: 4001
+    commit: 8e234af1a5fe5504ad4470eba2310c1d0c0bded2
+    output: build/app/outputs/flutter-apk/app-x86_64-release.apk
+    binary: https://github.com/TheCubicleJockey/hueslide/releases/download/v%v/hueslide-v%v-x86_64.apk
+    srclibs:
+      - flutter@3.50.3
+    prebuild:
+      - sed -i -e '/signingConfig = /d' android/app/build.gradle.kts
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - $$flutter$$/bin/flutter pub get --enforce-lockfile
+    scandelete:
+      - .pub-cache
+    build:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter build apk --release --split-per-abi --target-platform="android-x64"
+    ndk: r28c
+
+AllowedAPKSigningKeys: dcb64cb6ea34e50a6da4a0fdbb346626e8a60d5122a358703befd2999913f55a
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
+VercodeOperation:
+  - '%c + 1000'
+  - '%c + 2000'
+  - '%c + 4000'
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
 CurrentVersion: 0.1.0
-CurrentVersionCode: 1
+CurrentVersionCode: 4001
