@@ -307,7 +307,7 @@ class _BoardPainter extends CustomPainter {
     }
     if (b.ice > 0) {
       canvas.drawPath(
-          top, Paint()..color = const Color(0xCCE3F2FD));
+          top, Paint()..color = const Color(0x88E3F2FD));
       final tp = TextPainter(
         text: TextSpan(
             text: '${b.ice}',
