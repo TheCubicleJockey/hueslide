@@ -180,7 +180,7 @@ class _GameScreenState extends State<GameScreen> {
   Widget _lostCard() => _card([
         const Text("Time's up", style: _title),
         const SizedBox(height: 8),
-        Text('${_c.board.blocks.length} blocks left',
+        Text('${_c.board.remaining} blocks left',
             style: const TextStyle(color: Colors.white70)),
         const SizedBox(height: 20),
         FilledButton(onPressed: _c.reset, child: const Text('Try again')),

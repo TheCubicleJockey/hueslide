@@ -1,9 +1,15 @@
 // Print stats for a few generated levels: dart run tool/level_stats.dart
 // ignore_for_file: avoid_print
 import 'package:hueslide/game/generator.dart';
+
 void main() {
-  for (final n in [1, 2, 5, 10, 20, 40, 80, 150]) {
+  for (final n in [1, 4, 6, 8, 12, 20, 40, 80, 150]) {
     final l = generateLevel(n);
-    print('L$n ${l.w}x${l.h} blocks=${l.blocks.length} gates=${l.gates.length} depth=${l.depth} time=${l.timeLimit} fallback=${l.blocks.length == 2 && l.w == 5 && l.timeLimit == 60}');
+    final crates = l.blocks.where((b) => b.isCrate).toList();
+    final locked = l.gates.where((g) => g.lock > 0).length;
+    print('L$n ${l.w}x${l.h} blocks=${l.blocks.length - crates.length} '
+        'crates=${crates.map((c) => c.ice).toList()} gates=${l.gates.length} '
+        'locked=$locked walls=${l.walls.length} depth=${l.depth} '
+        'time=${l.timeLimit}');
   }
 }

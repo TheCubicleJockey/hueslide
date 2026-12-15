@@ -8,8 +8,11 @@ class Progress {
     _p = await SharedPreferences.getInstance();
   }
 
+  /// Test builds only: `--dart-define=UNLOCK_ALL=true` opens every level.
+  static const bool _unlockAll = bool.fromEnvironment('UNLOCK_ALL');
+
   /// Highest level the player may open.
-  static int get unlocked => _p.getInt('unlocked') ?? 1;
+  static int get unlocked => _unlockAll ? 500 : (_p.getInt('unlocked') ?? 1);
 
   static int stars(int level) => _p.getInt('stars_$level') ?? 0;
 

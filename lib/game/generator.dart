@@ -72,11 +72,15 @@ class LevelParams {
     walls = t >= 15 ? math.min((t - 15) ~/ 8 + 1, 4) : 0;
     minDepth = n <= 1 ? 1 : math.min(2 + t ~/ 6, 6);
     gateSlack = t < 10 ? 1 : 0;
+    corners = t >= 3 ? (t >= 12 ? 2 : 1) : 0;
+    crates = t >= 7 ? (t >= 20 ? 2 : 1) : 0;
+    gateLockChance = t >= 5 ? math.min(0.15 + t * 0.005, 0.35) : 0.0;
+    maxGateLock = math.min(2 + t ~/ 8, 9);
   }
 
   late final int w, h, colors, shapeCount, iceBlocks, maxIce, walls;
-  late final int minDepth, gateSlack;
-  late final double density, axisChance;
+  late final int minDepth, gateSlack, corners, crates, maxGateLock;
+  late final double density, axisChance, gateLockChance;
 }
 
 Level generateLevel(int n) {
@@ -93,20 +97,55 @@ Level? _tryBuild(int n, LevelParams p, Rng rng, {required int relax}) {
   final w = p.w, h = p.h;
   final occupied = List.filled(w * h, false);
 
-  // Interior walls, kept off the border so gates stay reachable.
   final walls = <Pt>{};
+  void wall(int x, int y) {
+    walls.add((x, y));
+    occupied[y * w + x] = true;
+  }
+
+  // Irregular outline: cut small rectangles out of random corners.
+  final corners = [(0, 0), (1, 0), (0, 1), (1, 1)];
+  for (var i = 0; i < p.corners; i++) {
+    if (!rng.chance(0.6)) continue;
+    final (cx, cy) = rng.pick(corners);
+    final cw = 1 + rng.nextInt(2), ch = 1 + rng.nextInt(2);
+    for (var dy = 0; dy < ch; dy++) {
+      for (var dx = 0; dx < cw; dx++) {
+        wall(cx == 0 ? dx : w - 1 - dx, cy == 0 ? dy : h - 1 - dy);
+      }
+    }
+  }
+
+  // Interior walls, kept off the border so gates stay reachable.
   if (w > 2 && h > 2) {
     for (var i = 0; i < p.walls; i++) {
-      final x = 1 + rng.nextInt(w - 2), y = 1 + rng.nextInt(h - 2);
-      walls.add((x, y));
-      occupied[y * w + x] = true;
+      wall(1 + rng.nextInt(w - 2), 1 + rng.nextInt(h - 2));
     }
+  }
+
+  final blocks = <Block>[];
+
+  // Crates: big colorless obstacles. Their countdown is set below, once we
+  // know how many colored blocks there are.
+  for (var i = 0, tries = 0; i < p.crates && tries < 40; tries++) {
+    final cw = 2 + rng.nextInt(2), ch = 2 + rng.nextInt(2);
+    final x = rng.nextInt(w - cw + 1), y = rng.nextInt(h - ch + 1);
+    final cells = [
+      for (var dy = 0; dy < ch; dy++)
+        for (var dx = 0; dx < cw; dx++) (dx, dy)
+    ];
+    if (cells.any((c) => occupied[(c.$2 + y) * w + c.$1 + x])) continue;
+    for (final c in cells) {
+      occupied[(c.$2 + y) * w + c.$1 + x] = true;
+    }
+    blocks.add(Block(
+        id: blocks.length, cells: cells, color: kCrate, x: x, y: y, ice: 1));
+    i++;
   }
 
   // Scatter blocks until the target density is reached.
   final target = ((w * h - walls.length) * (p.density - relax * 0.05)).round();
-  final blocks = <Block>[];
-  var filled = 0;
+  var filled = occupied.where((o) => o).length - walls.length;
   for (var tries = 0; tries < 300 && filled < target; tries++) {
     final shape = kShapes[rng.nextInt(p.shapeCount)];
     final sw = shape.map((c) => c.$1).reduce(math.max) + 1;
@@ -130,13 +169,17 @@ Level? _tryBuild(int n, LevelParams p, Rng rng, {required int relax}) {
         y: y,
         axis: axis));
   }
-  if (blocks.length < 2) return null;
+  final colored = blocks.where((b) => !b.isCrate).toList();
+  if (colored.length < 2) return null;
 
-  for (var i = 0; i < p.iceBlocks && i < blocks.length; i++) {
-    rng.pick(blocks).ice = 1 + rng.nextInt(p.maxIce);
+  for (var i = 0; i < p.iceBlocks; i++) {
+    rng.pick(colored).ice = 1 + rng.nextInt(p.maxIce);
+  }
+  for (final c in blocks.where((b) => b.isCrate)) {
+    c.ice = 1 + rng.nextInt(math.max(1, colored.length ~/ 2));
   }
 
-  final gates = _placeGates(w, h, blocks, p, rng);
+  final gates = _placeGates(w, h, walls, colored, p, rng);
   if (gates == null) return null;
 
   // Prune: while the solver gets stuck, delete one of the stuck blocks.
@@ -159,11 +202,16 @@ Level? _tryBuild(int n, LevelParams p, Rng rng, {required int relax}) {
     final victim = rng.pick(stuck);
     blocks.removeWhere((b) => b.id == victim);
   }
-  if (blocks.length < 3 || depth < p.minDepth - relax) return null;
+  final nColored = blocks.where((b) => !b.isCrate).length;
+  if (nColored < 3 || depth < p.minDepth - relax) return null;
   final live = blocks.map((b) => b.color).toSet();
   gates.removeWhere((g) => !live.contains(g.color));
 
-  final secs = 25 + blocks.length * 6 + depth * 5;
+  // A crate that would outlast every colored block is just a wall; drop it.
+  // (Removing crates only ever helps, so the level stays solvable.)
+  blocks.removeWhere((b) => b.isCrate && b.ice >= nColored);
+
+  final secs = 25 + nColored * 6 + depth * 5;
   return Level(
       number: n,
       w: w,
@@ -177,10 +225,19 @@ Level? _tryBuild(int n, LevelParams p, Rng rng, {required int relax}) {
 
 /// Every block must fit at least one gate of its color, both in width and
 /// in position, or the level is rejected outright.
-List<Gate>? _placeGates(
-    int w, int h, List<Block> blocks, LevelParams p, Rng rng) {
+List<Gate>? _placeGates(int w, int h, Set<Pt> walls, List<Block> blocks,
+    LevelParams p, Rng rng) {
+  // A border cell that is a wall can't hold a gate: mark it used up front.
+  Pt edgeCell(Side s, int i) => switch (s) {
+        Side.top => (i, 0),
+        Side.bottom => (i, h - 1),
+        Side.left => (0, i),
+        Side.right => (w - 1, i),
+      };
   final used = {
-    for (final s in Side.values) s: List.filled(s.horizontal ? w : h, false)
+    for (final s in Side.values)
+      s: List.generate(
+          s.horizontal ? w : h, (i) => walls.contains(edgeCell(s, i)))
   };
   final gates = <Gate>[];
 
@@ -219,7 +276,9 @@ Gate? _newGate(int w, int h, Block b, int color, Map<Side, List<bool>> used,
     for (var i = 0; i < len; i++) {
       seg[start + i] = true;
     }
-    return Gate(side, start, len, color);
+    final lock =
+        rng.chance(p.gateLockChance) ? 1 + rng.nextInt(p.maxGateLock) : 0;
+    return Gate(side, start, len, color, lock: lock);
   }
   return null;
 }
@@ -235,9 +294,14 @@ int? solveDepth(Level lvl) {
 (int, List<int>) solve(Level lvl) {
   final b = Board(lvl);
   var rounds = 0;
-  while (b.blocks.isNotEmpty) {
+  while (!b.solved) {
     final free = b.blocks.where((blk) => canEscape(b, blk)).toList();
-    if (free.isEmpty) return (rounds, b.blocks.map((x) => x.id).toList());
+    if (free.isEmpty) {
+      return (
+        rounds,
+        b.blocks.where((x) => !x.isCrate).map((x) => x.id).toList()
+      );
+    }
     for (final f in free) {
       b.remove(f);
     }
@@ -275,7 +339,7 @@ Level _fallback(int n) => Level(
         Block(id: 0, cells: const [(0, 0), (1, 0)], color: 0, x: 1, y: 2),
         Block(id: 1, cells: const [(0, 0)], color: 1, x: 3, y: 4),
       ],
-      gates: const [Gate(Side.top, 1, 2, 0), Gate(Side.right, 3, 2, 1)],
+      gates: [Gate(Side.top, 1, 2, 0), Gate(Side.right, 3, 2, 1)],
       timeLimit: 60,
       depth: 1,
     );

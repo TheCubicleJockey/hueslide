@@ -38,13 +38,18 @@ class Block {
 
   /// Cell offsets relative to (x, y); min x and min y are 0.
   final List<Pt> cells;
+
+  /// Palette index, or [kCrate] for a colorless obstacle.
   final int color;
   final MoveAxis axis;
   final int w, h;
   int x, y;
 
   /// Frozen while > 0. Drops by one each time any other block exits.
+  /// For a crate this is its countdown: it vanishes at 0.
   int ice;
+
+  bool get isCrate => color == kCrate;
 
   Iterable<Pt> get absCells => cells.map((c) => (c.$1 + x, c.$2 + y));
 
@@ -55,10 +60,18 @@ class Block {
 /// A colored opening in the border. Spans [start, start + length) along its
 /// side (columns for top/bottom, rows for left/right).
 class Gate {
-  const Gate(this.side, this.start, this.length, this.color);
+  Gate(this.side, this.start, this.length, this.color, {this.lock = 0});
   final Side side;
   final int start, length, color;
+
+  /// Closed while > 0. Drops by one each time any block exits.
+  int lock;
+
+  Gate copy() => Gate(side, start, length, color, lock: lock);
 }
+
+/// Color value for crates: immovable, colorless, vanish when their count hits 0.
+const int kCrate = -1;
 
 class Level {
   Level({
@@ -93,7 +106,7 @@ class Board {
       : w = level.w,
         h = level.h,
         walls = level.walls,
-        gates = level.gates,
+        gates = level.gates.map((g) => g.copy()).toList(),
         blocks = level.blocks.map((b) => b.copy()).toList() {
     _rebuild();
   }
@@ -102,7 +115,7 @@ class Board {
       : w = o.w,
         h = o.h,
         walls = o.walls,
-        gates = o.gates,
+        gates = o.gates.map((g) => g.copy()).toList(),
         blocks = o.blocks.map((b) => b.copy()).toList() {
     _rebuild();
   }
@@ -176,9 +189,9 @@ class Board {
 
   /// The gate [b] could leave through if it stood at (x, y).
   Gate? exitAt(Block b, int x, int y) {
-    if (b.ice > 0) return null;
+    if (b.ice > 0 || b.isCrate) return null;
     for (final g in gates) {
-      if (g.color == b.color && _fits(b, g, x, y)) return g;
+      if (g.lock == 0 && g.color == b.color && _fits(b, g, x, y)) return g;
     }
     return null;
   }
@@ -211,14 +224,28 @@ class Board {
     return true;
   }
 
-  /// Takes [b] off the board and thaws every frozen block by one.
-  void remove(Block b) {
+  /// Takes [b] off the board and ticks every counter down by one: ice on
+  /// blocks, crate countdowns and gate locks. Returns the crates that
+  /// vanished as a result.
+  List<Block> remove(Block b) {
     _fill(b, kEmpty);
     blocks.remove(b);
     for (final o in blocks) {
       if (o.ice > 0) o.ice--;
     }
+    for (final g in gates) {
+      if (g.lock > 0) g.lock--;
+    }
+    final gone = blocks.where((o) => o.isCrate && o.ice == 0).toList();
+    for (final c in gone) {
+      _fill(c, kEmpty);
+      blocks.remove(c);
+    }
+    return gone;
   }
 
-  bool get solved => blocks.isEmpty;
+  /// Colored blocks still on the board (crates don't count).
+  int get remaining => blocks.where((b) => !b.isCrate).length;
+
+  bool get solved => remaining == 0;
 }

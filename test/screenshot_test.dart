@@ -8,7 +8,7 @@ import 'package:hueslide/game/generator.dart';
 import 'package:hueslide/ui/board_view.dart';
 
 void main() {
-  for (final n in [1, 12, 40]) {
+  for (final n in [1, 12, 40, 150]) {
     testWidgets('board level $n', (tester) async {
       tester.view.physicalSize = const Size(1080, 1920);
       tester.view.devicePixelRatio = 2.5;

@@ -5,10 +5,12 @@ import 'model.dart';
 
 enum GameStatus { ready, playing, won, lost }
 
+/// A block leaving the board: through [gate], or a crate crumbling in place
+/// when [gate] is null.
 class ExitEvent {
   ExitEvent(this.block, this.gate);
   final Block block;
-  final Gate gate;
+  final Gate? gate;
 }
 
 class GameController extends ChangeNotifier {
@@ -88,7 +90,9 @@ class GameController extends ChangeNotifier {
     if (g == null) return false;
     _moved = true;
     exits.add(ExitEvent(b, g));
-    board.remove(b);
+    for (final crate in board.remove(b)) {
+      exits.add(ExitEvent(crate, null));
+    }
     HapticFeedback.mediumImpact();
     if (board.solved) {
       status = GameStatus.won;
