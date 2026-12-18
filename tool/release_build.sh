@@ -42,7 +42,7 @@ for pair in armeabi-v7a:android-arm arm64-v8a:android-arm64 x86_64:android-x64; 
       git checkout -q -f; git clean -qfdx
       sed -i -e "/signingConfig = /d" android/app/build.gradle.kts
       export PUB_CACHE=$(pwd)/.pub-cache
-      $F config --no-analytics
+      $F config --no-analytics --no-enable-hcpp
       $F pub get --enforce-lockfile
       $F build apk --release --split-per-abi --target-platform="$1"
     ' _ "$platform"
